@@ -152,14 +152,19 @@ function createPeerConnection(){
 
   };
 
-  peerConnection.onconnectionstatechange = ()=>{
+ peerConnection.onconnectionstatechange = ()=>{
 
-    connectionStatus.innerText =
-      peerConnection.connectionState;
+  console.log(
+    "Connection State:",
+    peerConnection.connectionState
+  );
 
-  };
+  connectionStatus.innerText =
+    peerConnection.connectionState;
 
-}
+};
+
+ 
 
 
 // ======================
@@ -209,7 +214,7 @@ createRoomBtn.onclick = async ()=>{
     }
   };
 
-  await setDoc(roomRef, roomData);
+  await setDoc(roomRef, {   offer: {     type: offer.type,     sdp: offer.sdp   } }, { merge: true });
 
   // Listen for Answer
   onSnapshot(roomRef, async snapshot=>{
@@ -340,7 +345,8 @@ joinRoomBtn.onclick = async ()=>{
       }
     );
 
-    showToast("Joined room");
+   console.log("Room joined successfully");
+showToast("Joined room");
 
   }else{
 
