@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Audio Call App</title>
+
+  <link rel="stylesheet" href="style.css"/>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+
+</head>
+<body>
+
+  <div class="container">
+
+    <div class="glass-card">
+
+      <h1>🎧 Audio Call</h1>
+      <p class="subtitle">Modern WebRTC Audio Calling</p>
+
+      <!-- STATUS -->
+      <div class="status-box">
+        <span id="connectionStatus">Disconnected</span>
+      </div>
+
+      <!-- ROOM -->
+      <div class="room-section">
+
+        <button id="createRoomBtn" class="btn gradient-btn">
+          Create Room
+        </button>
+
+        <div class="room-display">
+          <input type="text" id="roomIdInput" placeholder="Enter Room ID"/>
+          <button id="joinRoomBtn" class="btn">
+            Join Room
+          </button>
+        </div>
+
+        <div class="generated-room">
+          <span id="currentRoom"></span>
+
+          <button id="copyBtn" class="copy-btn">
+            <i class="fa-solid fa-copy"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- USERS -->
+      <div class="users">
+
+        <div class="user-card">
+          <div class="avatar">
+            <i class="fa-solid fa-user"></i>
+          </div>
+
+          <h3>You</h3>
+          <p id="localStatus">Offline</p>
+        </div>
+
+        <div class="user-card">
+          <div class="avatar remote">
+            <i class="fa-solid fa-user"></i>
+          </div>
+
+          <h3>Remote User</h3>
+          <p id="remoteStatus">Waiting...</p>
+        </div>
+
+      </div>
+
+      <!-- TIMER -->
+      <div class="timer" id="callTimer">
+        00:00
+      </div>
+
+      <!-- CONTROLS -->
+      <div class="controls">
+
+        <button id="muteBtn" class="circle-btn">
+          <i class="fa-solid fa-microphone"></i>
+        </button>
+
+        <button id="endCallBtn" class="circle-btn end">
+          <i class="fa-solid fa-phone"></i>
+        </button>
+
+      </div>
+
+      <!-- LOADER -->
+      <div class="loader hidden" id="loader"></div>
+
+    </div>
+
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script type="module" src="app.js"></script>
+
+</body>
+</html>
