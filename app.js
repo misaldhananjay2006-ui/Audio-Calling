@@ -1,3 +1,8 @@
+const localAudio =
+  document.getElementById("localAudio");
+
+const remoteAudio =
+  document.getElementById("remoteAudio");
 import { db } from "./firebase.js";
 
 import {
