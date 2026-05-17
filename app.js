@@ -1,8 +1,6 @@
-const localAudio =
-  document.getElementById("localAudio");
+const localAudio = document.getElementById("localAudio"); 
+const remoteAudio = document.getElementById("remoteAudio");
 
-const remoteAudio =
-  document.getElementById("remoteAudio");
 import { db } from "./firebase.js";
 
 import {
@@ -13,6 +11,17 @@ import {
   addDoc,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+// ======================
+// AUDIO ELEMENTS
+// ======================
+
+const localAudio =
+  document.getElementById("localAudio");
+
+const remoteAudio =
+  document.getElementById("remoteAudio");
 
 
 // ======================
@@ -38,7 +47,6 @@ const callTimer = document.getElementById("callTimer");
 // ======================
 
 let localStream;
-let remoteStream;
 let peerConnection;
 let roomId;
 let isMuted = false;
@@ -54,6 +62,7 @@ const servers = {
   iceServers: [
     {
       urls: [
+        "stun:stun.l.google.com:19302",
         "stun:stun1.l.google.com:19302",
         "stun:stun2.l.google.com:19302"
       ]
@@ -86,6 +95,8 @@ function showToast(message){
 
 function startTimer(){
 
+  clearInterval(timerInterval);
+
   timerInterval = setInterval(()=>{
 
     seconds++;
@@ -102,23 +113,32 @@ function startTimer(){
 
 
 // ======================
-// GET MICROPHONE ACCESS
+// GET MICROPHONE
 // ======================
 
 async function setupLocalMedia(){
 
   try{
 
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio:true
-    });
+    console.log("Requesting microphone permission...");
+
+    localStream =
+      await navigator.mediaDevices.getUserMedia({
+        audio:true
+      });
+
     localAudio.srcObject = localStream;
 
-    localStatus.innerText = "Microphone Connected";
+    localStatus.innerText =
+      "Microphone Connected";
+
+    console.log("Microphone access granted");
 
   }catch(error){
 
-    console.error(error);
+    console.error("MIC ERROR:", error);
+
+    alert("Microphone Error: " + error.message);
 
     showToast("Microphone permission denied");
 
@@ -133,50 +153,55 @@ async function setupLocalMedia(){
 
 function createPeerConnection(){
 
-  peerConnection = new RTCPeerConnection(servers);
+  peerConnection =
+    new RTCPeerConnection(servers);
 
-  remoteStream = new MediaStream();
-
-  // Add local tracks
+  // Add local audio tracks
   localStream.getTracks().forEach(track=>{
+
     peerConnection.addTrack(track, localStream);
+
   });
 
-  // Remote tracks
- peerConnection.ontrack = event => {
+  // Remote stream received
+  peerConnection.ontrack = event => {
 
-  console.log("Remote track received");
+    console.log("Remote track received");
 
-  remoteAudio.srcObject = event.streams[0];
-remoteAudio.play()
-.catch(err => {
-  console.log("Audio play error:", err);
-});
-  remoteStatus.innerText = "Connected";
+    remoteAudio.srcObject = event.streams[0];
 
-  connectionStatus.innerText = "Call Connected";
+    remoteAudio.play()
+      .catch(err => {
+        console.log("Audio play error:", err);
+      });
 
-  loader.classList.add("hidden");
+    remoteStatus.innerText = "Connected";
 
-  if(seconds === 0){
-    startTimer();
-  }
+    connectionStatus.innerText =
+      "Call Connected";
+
+    loader.classList.add("hidden");
+
+    if(seconds === 0){
+      startTimer();
+    }
 
   };
 
- peerConnection.onconnectionstatechange = ()=>{
+  // Connection state
+  peerConnection.onconnectionstatechange = ()=>{
 
-  console.log(
-    "Connection State:",
-    peerConnection.connectionState
-  );
+    console.log(
+      "Connection State:",
+      peerConnection.connectionState
+    );
 
-  connectionStatus.innerText =
-    peerConnection.connectionState;
+    connectionStatus.innerText =
+      peerConnection.connectionState;
 
-};
+  };
 
- 
+}
 
 
 // ======================
@@ -185,90 +210,119 @@ remoteAudio.play()
 
 createRoomBtn.onclick = async ()=>{
 
-  loader.classList.remove("hidden");
+  try{
 
-  await setupLocalMedia();
+    console.log("Create Room clicked");
 
-  createPeerConnection();
+    loader.classList.remove("hidden");
 
-  const roomRef = doc(collection(db,"rooms"));
+    await setupLocalMedia();
 
-  roomId = roomRef.id;
+    createPeerConnection();
 
-  currentRoom.innerText = roomId;
+    const roomRef =
+      doc(collection(db,"rooms"));
 
-  await setDoc(roomRef,{});
+    roomId = roomRef.id;
 
-  // ICE Candidates
-  const callerCandidatesCollection =
-    collection(roomRef,"callerCandidates");
+    currentRoom.innerText =
+      roomId;
 
-  peerConnection.onicecandidate = async event=>{
+    // Caller ICE
+    const callerCandidatesCollection =
+      collection(roomRef,"callerCandidates");
 
-    if(event.candidate){
+    peerConnection.onicecandidate =
+      async event=>{
 
-      await addDoc(callerCandidatesCollection,
-        event.candidate.toJSON());
+      if(event.candidate){
 
-    }
+        await addDoc(
+          callerCandidatesCollection,
+          event.candidate.toJSON()
+        );
 
-  };
+      }
 
-  // Offer
-  const offer = await peerConnection.createOffer();
+    };
 
-  await peerConnection.setLocalDescription(offer);
+    // Create Offer
+    const offer =
+      await peerConnection.createOffer();
 
-  const roomData = {
-    offer:{
-      type:offer.type,
-      sdp:offer.sdp
-    }
-  };
+    await peerConnection.setLocalDescription(
+      offer
+    );
 
-  await setDoc(roomRef, {   offer: {     type: offer.type,     sdp: offer.sdp   } }, { merge: true });
+    // Save offer
+    await setDoc(roomRef,{
+      offer:{
+        type:offer.type,
+        sdp:offer.sdp
+      }
+    },{ merge:true });
 
-  // Listen for Answer
-  onSnapshot(roomRef, async snapshot=>{
+    // Listen for answer
+    onSnapshot(roomRef, async snapshot=>{
 
-    const data = snapshot.data();
+      const data = snapshot.data();
 
-    if(!peerConnection.currentRemoteDescription &&
-      data?.answer){
+      if(
+        !peerConnection.currentRemoteDescription &&
+        data?.answer
+      ){
 
-      const answerDescription =
-        new RTCSessionDescription(data.answer);
+        const answerDescription =
+          new RTCSessionDescription(
+            data.answer
+          );
 
-      await peerConnection.setRemoteDescription(
-        answerDescription
-      );
+        await peerConnection
+          .setRemoteDescription(
+            answerDescription
+          );
 
-    }
+      }
 
-  });
+    });
 
-  // Listen ICE
-  onSnapshot(
-    collection(roomRef,"calleeCandidates"),
-    snapshot=>{
+    // Listen for callee ICE
+    onSnapshot(
+      collection(roomRef,"calleeCandidates"),
+      snapshot=>{
 
-      snapshot.docChanges().forEach(change=>{
+        snapshot.docChanges().forEach(change=>{
 
-        if(change.type === "added"){
+          if(change.type === "added"){
 
-          const candidate =
-            new RTCIceCandidate(change.doc.data());
+            const candidate =
+              new RTCIceCandidate(
+                change.doc.data()
+              );
 
-          peerConnection.addIceCandidate(candidate);
+            peerConnection
+              .addIceCandidate(candidate);
 
-        }
+          }
 
-      });
+        });
 
-    }
-  );
+      }
+    );
 
-  showToast("Room created");
+    loader.classList.add("hidden");
+
+    showToast("Room created");
+
+  }catch(error){
+
+    console.error(error);
+
+    loader.classList.add("hidden");
+
+    showToast("Error creating room");
+
+  }
 
 };
 
@@ -279,90 +333,121 @@ createRoomBtn.onclick = async ()=>{
 
 joinRoomBtn.onclick = async ()=>{
 
-  roomId = roomIdInput.value;
+  try{
 
-  if(!roomId){
+    roomId = roomIdInput.value.trim();
 
-    showToast("Enter room ID");
-    return;
+    if(!roomId){
 
-  }
+      showToast("Enter Room ID");
 
-  loader.classList.remove("hidden");
+      return;
 
-  await setupLocalMedia();
+    }
 
-  createPeerConnection();
+    loader.classList.remove("hidden");
 
-  const roomRef = doc(db,"rooms",roomId);
+    await setupLocalMedia();
 
-  const roomSnapshot = await getDoc(roomRef);
+    createPeerConnection();
 
-  if(roomSnapshot.exists()){
+    const roomRef =
+      doc(db,"rooms",roomId);
 
-    const calleeCandidatesCollection =
-      collection(roomRef,"calleeCandidates");
+    const roomSnapshot =
+      await getDoc(roomRef);
 
-    peerConnection.onicecandidate = async event=>{
+    if(roomSnapshot.exists()){
 
-      if(event.candidate){
+      const calleeCandidatesCollection =
+        collection(roomRef,"calleeCandidates");
 
-        await addDoc(calleeCandidatesCollection,
-          event.candidate.toJSON());
+      peerConnection.onicecandidate =
+        async event=>{
 
-      }
+        if(event.candidate){
 
-    };
+          await addDoc(
+            calleeCandidatesCollection,
+            event.candidate.toJSON()
+          );
 
-    const roomData = roomSnapshot.data();
+        }
 
-    const offerDescription = roomData.offer;
+      };
 
-    await peerConnection.setRemoteDescription(
-      new RTCSessionDescription(offerDescription)
-    );
+      const roomData =
+        roomSnapshot.data();
 
-    const answer = await peerConnection.createAnswer();
+      const offerDescription =
+        roomData.offer;
 
-    await peerConnection.setLocalDescription(answer);
+      await peerConnection
+        .setRemoteDescription(
+          new RTCSessionDescription(
+            offerDescription
+          )
+        );
 
-    const answerData = {
-      answer:{
-        type:answer.type,
-        sdp:answer.sdp
-      }
-    };
+      // Create Answer
+      const answer =
+        await peerConnection.createAnswer();
 
-    await setDoc(roomRef, answerData, { merge:true });
+      await peerConnection
+        .setLocalDescription(answer);
 
-    // Listen ICE
-    onSnapshot(
-      collection(roomRef,"callerCandidates"),
-      snapshot=>{
+      // Save answer
+      await setDoc(roomRef,{
+        answer:{
+          type:answer.type,
+          sdp:answer.sdp
+        }
+      },{ merge:true });
 
-        snapshot.docChanges().forEach(change=>{
+      // Listen caller ICE
+      onSnapshot(
+        collection(roomRef,"callerCandidates"),
+        snapshot=>{
 
-          if(change.type === "added"){
+          snapshot.docChanges()
+            .forEach(change=>{
 
-            let data = change.doc.data();
+            if(change.type === "added"){
 
-            peerConnection.addIceCandidate(
-              new RTCIceCandidate(data)
-            );
+              const data =
+                change.doc.data();
 
-          }
+              peerConnection
+                .addIceCandidate(
+                  new RTCIceCandidate(data)
+                );
 
-        });
+            }
 
-      }
-    );
+          });
 
-   console.log("Room joined successfully");
-showToast("Joined room");
+        }
+      );
 
-  }else{
+      console.log("Room joined");
 
-    showToast("Room not found");
+      showToast("Joined room");
+
+    }else{
+
+      showToast("Room not found");
+
+    }
+
+    loader.classList.add("hidden");
+
+  }catch(error){
+
+    console.error(error);
+
+    loader.classList.add("hidden");
+
+    showToast("Error joining room");
 
   }
 
@@ -375,6 +460,14 @@ showToast("Joined room");
 
 copyBtn.onclick = ()=>{
 
+  if(!roomId){
+
+    showToast("No room available");
+
+    return;
+
+  }
+
   navigator.clipboard.writeText(roomId);
 
   showToast("Room ID copied");
@@ -383,14 +476,24 @@ copyBtn.onclick = ()=>{
 
 
 // ======================
-// MUTE BUTTON
+// MUTE / UNMUTE
 // ======================
 
 muteBtn.onclick = ()=>{
 
+  if(!localStream){
+
+    showToast("Microphone not connected");
+
+    return;
+
+  }
+
   isMuted = !isMuted;
 
-  localStream.getAudioTracks()[0].enabled = !isMuted;
+  localStream
+    .getAudioTracks()[0]
+    .enabled = !isMuted;
 
   muteBtn.innerHTML = isMuted
     ? `<i class="fa-solid fa-microphone-slash"></i>`
@@ -405,25 +508,47 @@ muteBtn.onclick = ()=>{
 
 endCallBtn.onclick = ()=>{
 
+  // Stop local stream
   if(localStream){
 
-    localStream.getTracks().forEach(track=>{
+    localStream.getTracks()
+      .forEach(track=>{
+
       track.stop();
+
     });
 
   }
 
+  // Close peer connection
   if(peerConnection){
+
     peerConnection.close();
+
   }
 
+  // Reset audio
+  remoteAudio.srcObject = null;
+  localAudio.srcObject = null;
+
+  // Reset timer
   clearInterval(timerInterval);
+
+  seconds = 0;
 
   callTimer.innerText = "00:00";
 
-  connectionStatus.innerText = "Disconnected";
+  // Reset status
+  connectionStatus.innerText =
+    "Disconnected";
 
-  remoteStatus.innerText = "Offline";
+  remoteStatus.innerText =
+    "Offline";
+
+  localStatus.innerText =
+    "Offline";
+
+  loader.classList.add("hidden");
 
   showToast("Call ended");
 
