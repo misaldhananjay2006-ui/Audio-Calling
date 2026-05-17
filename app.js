@@ -112,6 +112,7 @@ async function setupLocalMedia(){
     localStream = await navigator.mediaDevices.getUserMedia({
       audio:true
     });
+    localAudio.srcObject = localStream;
 
     localStatus.innerText = "Microphone Connected";
 
@@ -142,18 +143,24 @@ function createPeerConnection(){
   });
 
   // Remote tracks
-  peerConnection.ontrack = event=>{
+ peerConnection.ontrack = event => {
 
-    event.streams[0].getTracks().forEach(track=>{
-      remoteStream.addTrack(track);
-    });
+  console.log("Remote track received");
 
-    remoteStatus.innerText = "Connected";
-    connectionStatus.innerText = "Call Connected";
+  remoteAudio.srcObject = event.streams[0];
+remoteAudio.play()
+.catch(err => {
+  console.log("Audio play error:", err);
+});
+  remoteStatus.innerText = "Connected";
 
-    loader.classList.add("hidden");
+  connectionStatus.innerText = "Call Connected";
 
+  loader.classList.add("hidden");
+
+  if(seconds === 0){
     startTimer();
+  }
 
   };
 
